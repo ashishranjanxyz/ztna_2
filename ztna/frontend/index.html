@@ -1,0 +1,656 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ZTNA — Zero Trust Network Access</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:        #060810;
+  --surface:   #0c0f1a;
+  --card:      #10141f;
+  --border:    #1c2235;
+  --accent:    #3d7fff;
+  --accent-dim:#1a3566;
+  --green:     #00e676;
+  --green-dim: #003d1a;
+  --red:       #ff3d57;
+  --red-dim:   #3d0010;
+  --amber:     #ffab00;
+  --amber-dim: #3d2900;
+  --text:      #e2e8f8;
+  --muted:     #4a5580;
+  --mono:      'DM Mono', monospace;
+  --sans:      'Syne', sans-serif;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--sans);background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden}
+body::before{content:'';position:fixed;inset:0;background-image:linear-gradient(rgba(61,127,255,0.03) 1px,transparent 1px),linear-gradient(90deg,rgba(61,127,255,0.03) 1px,transparent 1px);background-size:48px 48px;pointer-events:none;z-index:0}
+body::after{content:'';position:fixed;top:-200px;left:50%;transform:translateX(-50%);width:800px;height:400px;background:radial-gradient(ellipse,rgba(61,127,255,0.07) 0%,transparent 70%);pointer-events:none;z-index:0}
+
+.page{display:none;position:relative;z-index:1}
+.page.active{display:flex}
+
+/* LOGIN */
+#loginPage{min-height:100vh;align-items:center;justify-content:center;padding:24px;flex-direction:column;gap:16px}
+.login-box{width:100%;max-width:420px;background:var(--card);border:1px solid var(--border);border-radius:8px;padding:48px 40px;position:relative;overflow:hidden}
+.login-box::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,var(--accent),transparent)}
+.login-badge{display:inline-block;font-family:var(--mono);font-size:10px;letter-spacing:4px;color:var(--accent);border:1px solid var(--accent-dim);background:rgba(61,127,255,0.06);padding:4px 10px;border-radius:2px;margin-bottom:16px}
+.login-title{font-size:28px;font-weight:800;letter-spacing:-0.5px;line-height:1.1;margin-bottom:8px}
+.login-title span{color:var(--accent)}
+.login-sub{font-family:var(--mono);font-size:11px;color:var(--muted);letter-spacing:1px;margin-bottom:32px}
+.field{margin-bottom:16px}
+.field label{display:block;font-family:var(--mono);font-size:10px;letter-spacing:3px;color:var(--muted);margin-bottom:8px}
+.field input{width:100%;background:var(--surface);border:1px solid var(--border);border-radius:4px;padding:12px 14px;font-family:var(--mono);font-size:14px;color:var(--text);outline:none;transition:border-color 0.2s}
+.field input:focus{border-color:var(--accent)}
+.field input::placeholder{color:var(--muted)}
+.hint-row{display:flex;gap:8px;margin-bottom:20px;flex-wrap:wrap}
+.hint{font-family:var(--mono);font-size:10px;color:var(--muted);background:var(--surface);border:1px solid var(--border);padding:4px 8px;border-radius:3px;cursor:pointer;transition:color 0.2s}
+.hint:hover{color:var(--accent);border-color:var(--accent-dim)}
+.bio-section{margin-bottom:20px;padding:16px;border:1px solid var(--border);border-radius:4px;background:var(--surface)}
+.bio-label{font-family:var(--mono);font-size:10px;letter-spacing:3px;color:var(--muted);margin-bottom:12px}
+.bio-btn{width:100%;padding:10px;background:transparent;border:1px solid var(--border);border-radius:4px;color:var(--text);font-family:var(--mono);font-size:12px;cursor:pointer;letter-spacing:2px;transition:all 0.2s}
+.bio-btn:hover{border-color:var(--accent);color:var(--accent)}
+.bio-btn.verified{border-color:var(--green);color:var(--green);background:rgba(0,230,118,0.05)}
+.login-btn{width:100%;padding:14px;background:var(--accent);border:none;border-radius:4px;color:white;font-family:var(--sans);font-size:14px;font-weight:700;letter-spacing:3px;cursor:pointer;transition:opacity 0.2s}
+.login-btn:hover{opacity:0.85}
+.login-btn:disabled{opacity:0.4;cursor:not-allowed}
+.error-msg{font-family:var(--mono);font-size:11px;color:var(--red);background:var(--red-dim);border:1px solid rgba(255,61,87,0.2);padding:10px 14px;border-radius:4px;margin-bottom:16px;display:none}
+.credit{font-family:var(--mono);font-size:11px;color:var(--muted);letter-spacing:2px;text-align:center}
+.credit span{color:var(--accent)}
+
+/* DASHBOARD */
+#dashPage{flex-direction:row;min-height:100vh}
+.sidebar{width:220px;min-width:220px;background:var(--surface);border-right:1px solid var(--border);display:flex;flex-direction:column;padding:28px 0;position:sticky;top:0;height:100vh}
+.sb-logo{padding:0 24px 28px;border-bottom:1px solid var(--border)}
+.sb-logo-badge{font-family:var(--mono);font-size:9px;letter-spacing:4px;color:var(--accent);display:block;margin-bottom:4px}
+.sb-logo-name{font-size:18px;font-weight:800;letter-spacing:-0.5px}
+.sb-nav{padding:20px 12px;flex:1}
+.nav-section-label{font-family:var(--mono);font-size:9px;letter-spacing:4px;color:var(--muted);padding:0 12px;margin-bottom:8px;margin-top:16px}
+.nav-item{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:4px;font-size:13px;font-weight:600;color:var(--muted);cursor:pointer;transition:all 0.15s;letter-spacing:0.5px;user-select:none;margin-bottom:2px}
+.nav-item:hover{background:var(--card);color:var(--text)}
+.nav-item.active{background:rgba(61,127,255,0.1);color:var(--accent)}
+.nav-item.locked{opacity:0.3;cursor:not-allowed;pointer-events:none}
+.nav-icon{width:16px;height:16px;display:flex;align-items:center;justify-content:center;font-size:13px}
+.sb-user{padding:20px 24px 0;border-top:1px solid var(--border)}
+.sb-user-name{font-size:13px;font-weight:600;margin-bottom:2px}
+.sb-user-role{font-family:var(--mono);font-size:10px;color:var(--muted);letter-spacing:2px;text-transform:uppercase}
+.logout-btn{display:block;width:100%;margin-top:12px;padding:8px;background:transparent;border:1px solid var(--border);border-radius:4px;color:var(--muted);font-family:var(--mono);font-size:10px;letter-spacing:2px;cursor:pointer;transition:all 0.2s;text-align:center}
+.logout-btn:hover{color:var(--red);border-color:var(--red)}
+.sb-credit{padding:12px 24px 0;font-family:var(--mono);font-size:9px;color:var(--muted);letter-spacing:1px;opacity:0.5}
+
+.main{flex:1;padding:32px 36px;overflow-y:auto}
+.main-header{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:32px}
+.page-title{font-size:22px;font-weight:800;letter-spacing:-0.5px}
+.page-sub{font-family:var(--mono);font-size:11px;color:var(--muted);margin-top:4px;letter-spacing:1px}
+.time-badge{font-family:var(--mono);font-size:11px;padding:6px 14px;border-radius:3px;border:1px solid}
+.time-badge.in-hours{color:var(--green);border-color:var(--green-dim);background:rgba(0,230,118,0.05)}
+.time-badge.out-hours{color:var(--amber);border-color:var(--amber-dim);background:rgba(255,171,0,0.05)}
+
+.stats-row{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:28px}
+.stat-card{background:var(--card);border:1px solid var(--border);border-radius:6px;padding:20px}
+.stat-label{font-family:var(--mono);font-size:9px;letter-spacing:3px;color:var(--muted);margin-bottom:10px}
+.stat-value{font-size:28px;font-weight:800;letter-spacing:-1px;line-height:1}
+.stat-value.green{color:var(--green)}
+.stat-value.red{color:var(--red)}
+.stat-value.blue{color:var(--accent)}
+
+.section-title{font-size:14px;font-weight:700;letter-spacing:1px;margin-bottom:16px;display:flex;align-items:center;gap:10px}
+.section-title::after{content:'';flex:1;height:1px;background:var(--border)}
+
+.access-tester{background:var(--card);border:1px solid var(--border);border-radius:6px;padding:24px;margin-bottom:28px}
+.resource-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:20px}
+.resource-btn{padding:14px;background:var(--surface);border:1px solid var(--border);border-radius:4px;color:var(--text);font-family:var(--sans);font-size:12px;font-weight:600;letter-spacing:1px;cursor:pointer;transition:all 0.15s;text-align:center}
+.resource-btn:hover{border-color:var(--accent);color:var(--accent)}
+.resource-btn.selected{background:rgba(61,127,255,0.08);border-color:var(--accent);color:var(--accent)}
+.check-btn{padding:12px 28px;background:var(--accent);border:none;border-radius:4px;color:white;font-family:var(--sans);font-size:13px;font-weight:700;letter-spacing:2px;cursor:pointer;transition:opacity 0.2s}
+.check-btn:hover{opacity:0.85}
+
+.result-panel{margin-top:20px;border:1px solid var(--border);border-radius:4px;overflow:hidden;display:none}
+.result-header{padding:14px 20px;display:flex;align-items:center;gap:12px;font-weight:700;font-size:14px;letter-spacing:2px}
+.result-header.allowed{background:var(--green-dim);color:var(--green)}
+.result-header.denied{background:var(--red-dim);color:var(--red)}
+.result-dot{width:8px;height:8px;border-radius:50%;background:currentColor}
+.checks-list{padding:16px 20px;display:flex;flex-direction:column;gap:10px}
+.check-item{display:flex;align-items:flex-start;gap:12px;padding:12px 14px;border-radius:4px;background:var(--surface)}
+.check-status{font-family:var(--mono);font-size:11px;font-weight:500;min-width:48px;padding:2px 6px;border-radius:2px;text-align:center}
+.check-status.pass{color:var(--green);background:var(--green-dim)}
+.check-status.fail{color:var(--red);background:var(--red-dim)}
+.check-name{font-size:13px;font-weight:600;margin-bottom:2px}
+.check-detail{font-family:var(--mono);font-size:11px;color:var(--muted)}
+
+.log-table{background:var(--card);border:1px solid var(--border);border-radius:6px;overflow:hidden}
+.log-table-header{display:grid;grid-template-columns:80px 100px 120px 100px 80px 1fr;padding:10px 20px;background:var(--surface);border-bottom:1px solid var(--border)}
+.log-col-head{font-family:var(--mono);font-size:9px;letter-spacing:3px;color:var(--muted)}
+.log-entry{display:grid;grid-template-columns:80px 100px 120px 100px 80px 1fr;padding:12px 20px;border-bottom:1px solid var(--border);animation:slideIn 0.3s ease;align-items:center}
+@keyframes slideIn{from{opacity:0;transform:translateX(-8px)}to{opacity:1;transform:translateX(0)}}
+.log-entry:last-child{border-bottom:none}
+.log-cell{font-family:var(--mono);font-size:11px;color:var(--muted)}
+.log-cell.user{color:var(--text);font-weight:500}
+.log-result{font-family:var(--mono);font-size:10px;font-weight:500;padding:2px 8px;border-radius:2px;display:inline-block;letter-spacing:1px}
+.log-result.ALLOWED{color:var(--green);background:var(--green-dim)}
+.log-result.DENIED{color:var(--red);background:var(--red-dim)}
+
+.token-box{background:var(--card);border:1px solid var(--border);border-radius:6px;padding:24px;margin-bottom:28px}
+.token-display{font-family:var(--mono);font-size:11px;color:var(--accent);word-break:break-all;line-height:1.8;background:var(--surface);border:1px solid var(--border);border-radius:4px;padding:16px;margin-bottom:16px}
+.token-payload{background:var(--surface);border:1px solid var(--border);border-radius:4px;padding:16px}
+.token-payload pre{font-family:var(--mono);font-size:12px;color:var(--text);white-space:pre-wrap}
+
+.device-card{background:var(--card);border:1px solid var(--border);border-radius:6px;padding:24px;margin-bottom:28px}
+.device-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.device-key{font-family:var(--mono);font-size:9px;letter-spacing:3px;color:var(--muted);margin-bottom:4px}
+.device-val{font-family:var(--mono);font-size:12px;color:var(--text)}
+.risk-indicator{display:inline-flex;align-items:center;gap:6px;font-family:var(--mono);font-size:12px;font-weight:500;padding:4px 12px;border-radius:3px}
+.risk-indicator.LOW{color:var(--green);background:var(--green-dim)}
+.risk-indicator.MEDIUM{color:var(--amber);background:var(--amber-dim)}
+.risk-indicator.HIGH{color:var(--red);background:var(--red-dim)}
+
+.modal-overlay{display:none;position:fixed;inset:0;background:rgba(6,8,16,0.88);z-index:100;align-items:center;justify-content:center}
+.modal-overlay.open{display:flex}
+.modal{background:var(--card);border:1px solid var(--border);border-radius:8px;padding:40px;width:360px;text-align:center}
+.modal-title{font-size:18px;font-weight:700;margin-bottom:8px}
+.modal-sub{font-family:var(--mono);font-size:11px;color:var(--muted);margin-bottom:32px;letter-spacing:1px}
+.fp-ring{width:100px;height:100px;border-radius:50%;border:2px solid var(--border);display:flex;align-items:center;justify-content:center;margin:0 auto 32px;font-size:40px;cursor:pointer;transition:all 0.3s;position:relative}
+.fp-ring:hover{border-color:var(--accent)}
+.fp-ring.scanning{border-color:var(--accent);animation:scan 1s ease-in-out}
+.fp-ring.success{border-color:var(--green)}
+@keyframes scan{0%,100%{box-shadow:0 0 0 0 rgba(61,127,255,0.4)}50%{box-shadow:0 0 0 20px rgba(61,127,255,0)}}
+.modal-cancel{background:transparent;border:1px solid var(--border);border-radius:4px;color:var(--muted);font-family:var(--mono);font-size:11px;letter-spacing:2px;padding:8px 20px;cursor:pointer;transition:all 0.2s}
+.modal-cancel:hover{color:var(--red);border-color:var(--red)}
+
+.dash-section{display:none}
+.dash-section.visible{display:block}
+
+.perm-grid{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+.perm-tag{font-family:var(--mono);font-size:11px;padding:6px 14px;border-radius:3px;border:1px solid var(--accent-dim);color:var(--accent);background:rgba(61,127,255,0.06)}
+.perm-tag.locked{border-color:var(--border);color:var(--muted);background:transparent;text-decoration:line-through}
+
+::-webkit-scrollbar{width:4px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px}
+</style>
+</head>
+<body>
+
+<!-- LOGIN -->
+<div id="loginPage" class="page active">
+  <div class="login-box">
+    <div class="login-badge">ZERO TRUST NETWORK ACCESS</div>
+    <h1 class="login-title">Secure<br><span>Identity</span> Gateway</h1>
+    <p class="login-sub">// Verify identity to proceed — no implicit trust</p>
+
+    <div class="error-msg" id="errorMsg"></div>
+
+    <div class="field">
+      <label>Username</label>
+      <input type="text" id="username" placeholder="Enter username" autocomplete="off" onkeydown="if(event.key==='Enter')doLogin()">
+    </div>
+    <div class="field">
+      <label>Password</label>
+      <input type="password" id="password" placeholder="Enter password" onkeydown="if(event.key==='Enter')doLogin()">
+    </div>
+
+    <div class="hint-row">
+      <span class="hint" onclick="fillCreds('admin','admin123')">admin / admin123</span>
+      <span class="hint" onclick="fillCreds('user','user123')">user / user123</span>
+      <span class="hint" onclick="fillCreds('guest','guest123')">guest / guest123</span>
+    </div>
+
+    <div class="bio-section">
+      <div class="bio-label">// BIOMETRIC — Required for Admin</div>
+      <button class="bio-btn" id="bioBtn" onclick="openBioModal()">Scan Fingerprint</button>
+    </div>
+
+    <button class="login-btn" id="loginBtn" onclick="doLogin()">AUTHENTICATE</button>
+  </div>
+  <div class="credit">Made by <span>Ashish Ranjan</span></div>
+</div>
+
+<!-- BIOMETRIC MODAL -->
+<div class="modal-overlay" id="bioModal">
+  <div class="modal">
+    <div class="modal-title">Biometric Verification</div>
+    <div class="modal-sub">// Place finger on scanner to verify</div>
+    <div class="fp-ring" id="fpRing" onclick="scanFingerprint()">&#9685;</div>
+    <button class="modal-cancel" onclick="closeBioModal()">CANCEL</button>
+  </div>
+</div>
+
+<!-- DASHBOARD -->
+<div id="dashPage" class="page">
+  <div class="sidebar">
+    <div class="sb-logo">
+      <span class="sb-logo-badge">// ZTNA v1.0</span>
+      <div class="sb-logo-name">ZeroTrust</div>
+    </div>
+    <nav class="sb-nav">
+      <div class="nav-section-label">MONITOR</div>
+      <div class="nav-item active" onclick="showSection('overview',this)">
+        <span class="nav-icon">&#9632;</span> Overview
+      </div>
+      <div class="nav-item" id="nav-logs" onclick="showSection('logs',this)">
+        <span class="nav-icon">&#9776;</span> Access Logs
+      </div>
+      <div class="nav-section-label">IDENTITY</div>
+      <div class="nav-item" onclick="showSection('token',this)">
+        <span class="nav-icon">&#9670;</span> JWT Token
+      </div>
+      <div class="nav-item" onclick="showSection('device',this)">
+        <span class="nav-icon">&#9723;</span> Device Trust
+      </div>
+      <div class="nav-section-label">ACCESS</div>
+      <div class="nav-item" onclick="showSection('tester',this)">
+        <span class="nav-icon">&#9654;</span> Access Tester
+      </div>
+    </nav>
+    <div class="sb-user">
+      <div class="sb-user-name" id="sbUserName">-</div>
+      <div class="sb-user-role" id="sbUserRole">-</div>
+      <button class="logout-btn" onclick="doLogout()">SIGN OUT</button>
+    </div>
+    <div class="sb-credit">Made by Ashish Ranjan</div>
+  </div>
+
+  <div class="main">
+    <div class="main-header">
+      <div>
+        <div class="page-title" id="pageTitle">Overview</div>
+        <div class="page-sub" id="pageSub">// Real-time security posture</div>
+      </div>
+      <div class="time-badge" id="timeBadge">--:--</div>
+    </div>
+
+    <!-- OVERVIEW SECTION -->
+    <div class="dash-section visible" id="sec-overview">
+      <div class="stats-row">
+        <div class="stat-card">
+          <div class="stat-label">ACTIVE POLICIES</div>
+          <div class="stat-value blue">4</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">ACCESS GRANTED</div>
+          <div class="stat-value green" id="statAllowed">0</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">ACCESS DENIED</div>
+          <div class="stat-value red" id="statDenied">0</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">DEVICE RISK</div>
+          <div class="stat-value" id="statRisk" style="font-size:18px;margin-top:4px">-</div>
+        </div>
+      </div>
+
+      <div class="section-title">Active Policies</div>
+      <div class="access-tester" style="margin-bottom:0">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+          <div class="check-item">
+            <div>
+              <div class="check-name">Role-Based Access Control</div>
+              <div class="check-detail">Permissions enforced per role: admin, user, guest</div>
+            </div>
+          </div>
+          <div class="check-item">
+            <div>
+              <div class="check-name">Time-Based Policy</div>
+              <div class="check-detail">Sensitive resources restricted to office hours (9AM–6PM)</div>
+            </div>
+          </div>
+          <div class="check-item">
+            <div>
+              <div class="check-name">Device Trust Scoring</div>
+              <div class="check-detail">Browser fingerprint analyzed for risk level</div>
+            </div>
+          </div>
+          <div class="check-item">
+            <div>
+              <div class="check-name">Biometric Verification</div>
+              <div class="check-detail">Admin accounts require biometric confirmation</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- LOGS SECTION -->
+    <div class="dash-section" id="sec-logs">
+      <div class="log-table">
+        <div class="log-table-header">
+          <span class="log-col-head">TIME</span>
+          <span class="log-col-head">USER</span>
+          <span class="log-col-head">RESOURCE</span>
+          <span class="log-col-head">ACTION</span>
+          <span class="log-col-head">RESULT</span>
+          <span class="log-col-head">REASON</span>
+        </div>
+        <div id="logBody">
+          <div style="padding:32px;text-align:center;font-family:var(--mono);font-size:12px;color:var(--muted)">No events yet — use Access Tester to generate logs</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TOKEN SECTION -->
+    <div class="dash-section" id="sec-token">
+      <div class="section-title">Raw JWT Token</div>
+      <div class="token-box">
+        <div class="token-display" id="rawToken">-</div>
+        <div class="section-title" style="margin-top:0">Decoded Payload</div>
+        <div class="token-payload">
+          <pre id="decodedToken">-</pre>
+        </div>
+      </div>
+    </div>
+
+    <!-- DEVICE SECTION -->
+    <div class="dash-section" id="sec-device">
+      <div class="section-title">Device Fingerprint</div>
+      <div class="device-card">
+        <div class="device-grid" id="deviceGrid">
+          <div><div class="device-key">USER AGENT</div><div class="device-val" id="dUA">-</div></div>
+          <div><div class="device-key">PLATFORM</div><div class="device-val" id="dPlatform">-</div></div>
+          <div><div class="device-key">SCREEN</div><div class="device-val" id="dScreen">-</div></div>
+          <div><div class="device-key">LANGUAGE</div><div class="device-val" id="dLang">-</div></div>
+          <div><div class="device-key">TIMEZONE</div><div class="device-val" id="dTZ">-</div></div>
+          <div><div class="device-key">RISK LEVEL</div><div id="dRisk">-</div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ACCESS TESTER SECTION -->
+    <div class="dash-section" id="sec-tester">
+      <div class="section-title">Select Resource</div>
+      <div class="access-tester">
+        <div class="resource-grid" id="resourceGrid">
+          <div class="resource-btn" onclick="selectResource('dashboard',this)">Dashboard</div>
+          <div class="resource-btn" onclick="selectResource('reports',this)">Reports</div>
+          <div class="resource-btn" onclick="selectResource('network',this)">Network</div>
+          <div class="resource-btn" onclick="selectResource('logs',this)">Logs</div>
+          <div class="resource-btn" onclick="selectResource('users',this)">Users</div>
+          <div class="resource-btn" onclick="selectResource('settings',this)">Settings</div>
+        </div>
+        <button class="check-btn" onclick="checkAccess()">CHECK ACCESS</button>
+
+        <div class="result-panel" id="resultPanel">
+          <div class="result-header" id="resultHeader">
+            <div class="result-dot"></div>
+            <span id="resultTitle">-</span>
+          </div>
+          <div class="checks-list" id="checksList"></div>
+        </div>
+      </div>
+
+      <div class="section-title">Your Permissions</div>
+      <div class="access-tester" style="margin-bottom:0">
+        <div style="font-family:var(--mono);font-size:11px;color:var(--muted);margin-bottom:12px">Role: <span id="roleDisplay" style="color:var(--accent)">-</span></div>
+        <div class="perm-grid" id="permGrid"></div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+const API = 'http://localhost:8000';
+let token = null;
+let userData = null;
+let deviceRisk = null;
+let biometricVerified = false;
+let selectedResource = null;
+let statsAllowed = 0;
+let statsDenied = 0;
+
+// ─── Fingerprint ───────────────────────
+function getFingerprint() {
+  const ua = navigator.userAgent;
+  const screen = `${window.screen.width}x${window.screen.height}`;
+  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const lang = navigator.language;
+  return btoa(`${ua}|${screen}|${tz}|${lang}`).substring(0, 32);
+}
+
+// ─── Fill creds ───────────────────────
+function fillCreds(u, p) {
+  document.getElementById('username').value = u;
+  document.getElementById('password').value = p;
+}
+
+// ─── Biometric ────────────────────────
+function openBioModal() {
+  document.getElementById('bioModal').classList.add('open');
+}
+function closeBioModal() {
+  document.getElementById('bioModal').classList.remove('open');
+}
+function scanFingerprint() {
+  const ring = document.getElementById('fpRing');
+  ring.classList.add('scanning');
+  ring.innerHTML = '&#9685;';
+  setTimeout(() => {
+    ring.classList.remove('scanning');
+    ring.classList.add('success');
+    ring.innerHTML = '&#10003;';
+    biometricVerified = true;
+    const btn = document.getElementById('bioBtn');
+    btn.textContent = 'Biometric Verified';
+    btn.className = 'bio-btn verified';
+    setTimeout(closeBioModal, 800);
+  }, 1500);
+}
+
+// ─── Login ────────────────────────────
+async function doLogin() {
+  const username = document.getElementById('username').value.trim();
+  const password = document.getElementById('password').value;
+  const errEl = document.getElementById('errorMsg');
+  const btn = document.getElementById('loginBtn');
+
+  if (!username || !password) {
+    showError('Enter username and password');
+    return;
+  }
+
+  btn.disabled = true;
+  btn.textContent = 'VERIFYING...';
+  errEl.style.display = 'none';
+
+  try {
+    const res = await fetch(`${API}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        username, password,
+        device_fingerprint: getFingerprint(),
+        biometric_verified: biometricVerified
+      })
+    });
+
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || 'Login failed');
+
+    token = data.token;
+    userData = data.user;
+    deviceRisk = data.device_risk;
+    initDashboard(data);
+
+  } catch (e) {
+    showError(e.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'AUTHENTICATE';
+  }
+}
+
+function showError(msg) {
+  const el = document.getElementById('errorMsg');
+  el.textContent = msg;
+  el.style.display = 'block';
+}
+
+// ─── Dashboard init ───────────────────
+function initDashboard(data) {
+  document.getElementById('loginPage').classList.remove('active');
+  document.getElementById('dashPage').classList.add('active');
+
+  document.getElementById('sbUserName').textContent = userData.display_name;
+  document.getElementById('sbUserRole').textContent = userData.role;
+
+  // Lock nav items based on permissions
+  const allResources = ['logs','users','settings'];
+  allResources.forEach(r => {
+    const el = document.getElementById(`nav-${r}`);
+    if (el && !userData.permissions.includes(r)) {
+      el.classList.add('locked');
+    }
+  });
+
+  // Device info
+  document.getElementById('dUA').textContent = navigator.userAgent.substring(0,40) + '...';
+  document.getElementById('dPlatform').textContent = navigator.platform;
+  document.getElementById('dScreen').textContent = `${window.screen.width} x ${window.screen.height}`;
+  document.getElementById('dLang').textContent = navigator.language;
+  document.getElementById('dTZ').textContent = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const riskEl = document.getElementById('dRisk');
+  riskEl.innerHTML = `<span class="risk-indicator ${deviceRisk.level}">${deviceRisk.level}</span>`;
+
+  // Stats
+  const riskStatEl = document.getElementById('statRisk');
+  riskStatEl.innerHTML = `<span class="risk-indicator ${deviceRisk.level}" style="font-size:13px">${deviceRisk.level}</span>`;
+
+  // Token
+  document.getElementById('rawToken').textContent = token;
+  try {
+    const parts = token.split('.');
+    const payload = JSON.parse(atob(parts[1]));
+    payload.exp = new Date(payload.exp * 1000).toLocaleTimeString();
+    payload.iat = new Date(payload.iat * 1000).toLocaleTimeString();
+    document.getElementById('decodedToken').textContent = JSON.stringify(payload, null, 2);
+  } catch(e) {}
+
+  // Permissions
+  document.getElementById('roleDisplay').textContent = userData.role;
+  const allPerms = ['dashboard','logs','users','settings','reports','network'];
+  const permGrid = document.getElementById('permGrid');
+  permGrid.innerHTML = allPerms.map(p =>
+    `<span class="perm-tag ${userData.permissions.includes(p) ? '' : 'locked'}">${p}</span>`
+  ).join('');
+
+  updateTimeBadge();
+  setInterval(updateTimeBadge, 30000);
+  fetchLogs();
+  setInterval(fetchLogs, 5000);
+}
+
+function updateTimeBadge() {
+  const now = new Date();
+  const h = now.getHours();
+  const inHours = h >= 9 && h < 18;
+  const badge = document.getElementById('timeBadge');
+  badge.textContent = now.toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit'}) + (inHours ? ' — Office Hours' : ' — After Hours');
+  badge.className = `time-badge ${inHours ? 'in-hours' : 'out-hours'}`;
+}
+
+// ─── Section nav ──────────────────────
+function showSection(name, el) {
+  document.querySelectorAll('.dash-section').forEach(s => s.classList.remove('visible'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById(`sec-${name}`).classList.add('visible');
+  el.classList.add('active');
+
+  const titles = {
+    overview: ['Overview', '// Real-time security posture'],
+    logs:     ['Access Logs', '// Continuous verification history'],
+    token:    ['JWT Token', '// Your session credential'],
+    device:   ['Device Trust', '// Browser fingerprint analysis'],
+    tester:   ['Access Tester', '// Simulate resource requests'],
+  };
+  const [title, sub] = titles[name] || ['', ''];
+  document.getElementById('pageTitle').textContent = title;
+  document.getElementById('pageSub').textContent = sub;
+
+  if (name === 'logs') fetchLogs();
+}
+
+// ─── Resource select ──────────────────
+function selectResource(name, el) {
+  document.querySelectorAll('.resource-btn').forEach(b => b.classList.remove('selected'));
+  el.classList.add('selected');
+  selectedResource = name;
+}
+
+// ─── Check access ─────────────────────
+async function checkAccess() {
+  if (!selectedResource) { alert('Select a resource first'); return; }
+
+  const res = await fetch(`${API}/api/access/check`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ resource: selectedResource, token })
+  });
+
+  const data = await res.json();
+  const panel = document.getElementById('resultPanel');
+  const header = document.getElementById('resultHeader');
+  const list = document.getElementById('checksList');
+
+  panel.style.display = 'block';
+  header.className = `result-header ${data.allowed ? 'allowed' : 'denied'}`;
+  document.getElementById('resultTitle').textContent = data.allowed
+    ? `ACCESS GRANTED — ${selectedResource.toUpperCase()}`
+    : `ACCESS DENIED — ${data.deny_reason || ''}`;
+
+  list.innerHTML = data.checks.map(c => `
+    <div class="check-item">
+      <span class="check-status ${c.passed ? 'pass' : 'fail'}">${c.passed ? 'PASS' : 'FAIL'}</span>
+      <div>
+        <div class="check-name">${c.name}</div>
+        <div class="check-detail">${c.detail}</div>
+      </div>
+    </div>
+  `).join('');
+
+  if (data.allowed) statsAllowed++; else statsDenied++;
+  document.getElementById('statAllowed').textContent = statsAllowed;
+  document.getElementById('statDenied').textContent = statsDenied;
+  fetchLogs();
+}
+
+// ─── Fetch logs ───────────────────────
+async function fetchLogs() {
+  try {
+    const res = await fetch(`${API}/api/logs`);
+    const data = await res.json();
+    const body = document.getElementById('logBody');
+    if (!data.logs.length) return;
+    body.innerHTML = data.logs.map(l => `
+      <div class="log-entry">
+        <span class="log-cell">${l.timestamp}</span>
+        <span class="log-cell user">${l.username}</span>
+        <span class="log-cell">${l.resource}</span>
+        <span class="log-cell">${l.action}</span>
+        <span class="log-cell"><span class="log-result ${l.result}">${l.result}</span></span>
+        <span class="log-cell">${l.reason || '-'}</span>
+      </div>
+    `).join('');
+  } catch(e) {}
+}
+
+// ─── Logout ───────────────────────────
+function doLogout() {
+  token = null; userData = null; biometricVerified = false;
+  statsAllowed = 0; statsDenied = 0;
+  document.getElementById('bioBtn').textContent = 'Scan Fingerprint';
+  document.getElementById('bioBtn').className = 'bio-btn';
+  document.getElementById('fpRing').className = 'fp-ring';
+  document.getElementById('fpRing').innerHTML = '&#9685;';
+  document.getElementById('username').value = '';
+  document.getElementById('password').value = '';
+  document.getElementById('errorMsg').style.display = 'none';
+  document.getElementById('dashPage').classList.remove('active');
+  document.getElementById('loginPage').classList.add('active');
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active','locked'));
+  document.querySelector('.nav-item').classList.add('active');
+}
+</script>
+</body>
+</html>
